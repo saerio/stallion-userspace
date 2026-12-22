@@ -1,0 +1,11 @@
+[Unit]
+Description=Prepare the matched Stallion Bluetooth controller from read-only stock vendor
+After=nura-stallion-wlan.service
+Before=bluetooth.service
+ConditionPathExists=/run/nura-modem-boot/guard/dormant.boot
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/nura-stallion/prepare-stallion-bluetooth
+TimeoutStartSec=25s
+RemainAfterExit=yes

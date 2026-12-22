@@ -1,0 +1,10 @@
+[Unit]
+Description=Prepare optional Stallion GPU acceleration after local boot starts
+
+[Timer]
+OnBootSec=3s
+AccuracySec=1s
+Unit=nura-stallion-gpu.service
+
+[Install]
+WantedBy=timers.target

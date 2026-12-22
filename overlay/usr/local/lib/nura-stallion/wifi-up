@@ -1,0 +1,46 @@
+#!/bin/sh
+# WLAN-only subset of the R11 helper. No remote login services.
+set -eu
+export PATH=/sbin:/bin:/usr/sbin:/usr/bin
+r=/run/nura-pixel
+fw=/usr/lib/firmware/brcm
+name='brcmfmac4383-pcie.google,zumapro-stallion'
+[ "$(id -u)" = 0 ] || { echo 'Run this on the Pixel with sudo.' >&2; exit 1; }
+case "$(uname -r)" in
+    7.3.0-rc6-zumapro+) ;;
+    7.3.0-rc6-zumapro-stallion-bms+)
+        [ "$(cat /usr/share/nura-stallion/release)" = '2026-12-21-local-boot-r11' ] || exit 1 ;;
+    *) exit 1 ;;
+esac
+umask 077
+mkdir -p -m 0755 "$r"
+[ ! -L "$r" ] && [ "$(stat -c %u:%g:%a "$r")" = 0:0:755 ] || exit 1
+note() { printf "%s\n" "$*" >&2; }
+wifi_if() {
+    for p in /sys/class/net/*; do
+        [ -e "$p/phy80211" ] || [ -d "$p/wireless" ] || continue
+        [ -r "$p/device/vendor" ] && [ -r "$p/device/device" ] || continue
+        [ "$(cat "$p/device/vendor")" = 0x14e4 ] && [ "$(cat "$p/device/device")" = 0x4449 ] || continue
+        printf '%s\n' "${p##*/}"
+        return 0
+    done
+    return 1
+}
+firmware_ready() {
+    for ext in bin txt clm_blob txcap_blob; do
+        [ -L "$fw/$name.$ext" ] && [ -f "$fw/$name.$ext" ] && [ -s "$fw/$name.$ext" ] || return 1
+    done
+}
+wifi_up() {
+    /usr/local/lib/nura-stallion/wifi-stock-firmware || { note WIFI_STOCK_VENDOR_FIRMWARE_UNAVAILABLE; return 1; }
+    firmware_ready || { note WIFI_STOCK_VENDOR_FIRMWARE_LINKS_UNAVAILABLE; return 1; }
+    /sbin/modprobe phy_zuma_pcie && /sbin/modprobe pcie_gs201 && /sbin/modprobe brcmfmac || { note WIFI_DRIVER_MODULE_LOAD_FAILED; return 1; }
+    wf=''
+    for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do wf=$(wifi_if) && break; sleep 1; done
+    [ -n "$wf" ] || { note WIFI_BCM4383_INTERFACE_NOT_FOUND; return 1; }
+    note "WIFI_BCM4383_INTERFACE_READY $wf"
+    /usr/bin/systemctl --quiet is-active dbus.service || return 1
+    /usr/bin/systemctl --quiet is-active NetworkManager.service || { note WIFI_NETWORKMANAGER_START_FAILED; return 1; }
+    printf '%s\n' "$wf" > "$r/wifi-if"
+}
+wifi_up

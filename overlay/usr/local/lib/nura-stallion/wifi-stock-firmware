@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+umask 077
+r=/run/nura-stock-wifi
+v=$r/vendor
+base=/usr/local/lib/nura-stallion
+[ "$(id -u)" = 0 ]
+[ ! -L "$r" ]
+mkdir -m 0700 -p "$r"
+[ "$(stat -c '%u:%g:%a' "$r")" = 0:0:700 ]
+exec flock --close --timeout 5 "$r/lock" "$base/wifi-stock-firmware-locked"

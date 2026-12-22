@@ -1,0 +1,10 @@
+[Unit]
+Description=Start optional stock-vendor Wi-Fi independently of local boot
+
+[Timer]
+OnBootSec=10s
+AccuracySec=1s
+Unit=nura-stallion-wlan.service
+
+[Install]
+WantedBy=timers.target

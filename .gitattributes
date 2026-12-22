@@ -1,0 +1,2 @@
+# Unified patches preserve their context indentation and original checksums.
+*.patch -whitespace

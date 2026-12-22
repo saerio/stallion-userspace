@@ -1,0 +1,46 @@
+#!/bin/sh
+set -eu
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+umask 022
+runtime=/run/nura-stock-wifi
+vendor=$runtime/vendor
+hcd=$vendor/firmware/brcm/BCM.hcd
+fwdir=/usr/lib/firmware/brcm
+firmware=$fwdir/BCM.google,zumapro-stallion.hcd
+bus=/sys/bus/serial/devices/serial0-0
+note() { printf 'NURA_BLUETOOTH %s\n' "$*"; }
+fail() { note "$*" >&2; exit 1; }
+case "$(uname -r)" in
+    7.3.0-rc6-zumapro+) ;;
+    7.3.0-rc6-zumapro-stallion-bms+)
+        [ "$(cat /usr/share/nura-stallion/release)" = '2026-12-21-local-boot-r11' ] || { note skipped-release; exit 0; } ;;
+    *) note skipped-kernel; exit 0 ;;
+esac
+[ "$(cat /usr/share/nura-stallion/target-profile)" = stallion-systemd-development-v1 ] || { note skipped-profile; exit 0; }
+[ ! -e /etc/nura-stallion/disable-bluetooth-autoload ] || { note disabled; exit 0; }
+[ -r "$bus/modalias" ] && [ "$(cat "$bus/modalias")" = 'of:NbluetoothT(null)Cbrcm,bcm4383-bt' ] || { note skipped-unmatched-uart; exit 0; }
+# Reuse the owner's board-matched Android vendor mount set up for WLAN. Never alter it.
+[ ! -L "$runtime" ] && [ "$(stat -c '%u:%g:%a' "$runtime")" = 0:0:700 ] || fail stock-vendor-runtime-unavailable
+[ -f "$runtime/ready" ] && [ ! -L "$runtime/ready" ] && [ ! -L "$vendor" ] || fail stock-vendor-not-ready
+loop=$(cat "$runtime/ready")
+case "$loop" in /dev/loop[0-9]*) ;; *) fail unexpected-stock-loop;; esac
+[ "$(findmnt -nro SOURCE --mountpoint "$vendor")" = "$loop" ] || fail stock-vendor-not-mounted
+[ "$(cat "/sys/class/block/${loop##*/}/ro")" = 1 ] || fail stock-loop-not-read-only
+findmnt -nro OPTIONS --mountpoint "$vendor" | grep -Eq '(^|,)ro(,|$)' || fail stock-vendor-not-read-only
+[ "$(readlink -f "$hcd")" = "$hcd" ] && [ -f "$hcd" ] && [ -s "$hcd" ] || fail stock-bluetooth-hcd-missing-or-unsafe
+[ "$(stat -c %s "$hcd")" -le 1048576 ] && grep -aqF BCM4383A3 "$hcd" || fail stock-hcd-not-bcm4383a3
+[ -d "$fwdir" ] && [ ! -L "$fwdir" ] && [ "$(stat -c '%u:%g:%a' "$fwdir")" = 0:0:755 ] || fail firmware-directory-unavailable
+[ -L "$firmware" ] && [ "$(readlink "$firmware")" = "$hcd" ] && [ -s "$firmware" ] || fail stock-hcd-link-unavailable
+modprobe hci_uart || fail uart-module-load-failed
+real_bus=$(readlink -f "$bus")
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+    for n in /sys/class/bluetooth/hci[0-9]*; do
+        [ -d "$n" ] || continue
+        [ "$(readlink -f "$n/device" 2>/dev/null)" = "$real_bus" ] || continue
+        note "controller-registered ${n##*/}"
+        systemctl --no-block start bluetooth.service || fail bluez-start-failed
+        exit 0
+    done
+    sleep 1
+done
+fail matching-controller-not-registered

@@ -1,0 +1,9 @@
+[Unit]
+Description=Nura Stallion touch controller module
+After=systemd-udevd.service
+Before=greetd.service
+ConditionPathExists=/run/nura-modem-boot/guard/dormant.boot
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -ec 'test -c /dev/dri/card0; /sbin/modprobe focaltech_ft3658'
+RemainAfterExit=yes

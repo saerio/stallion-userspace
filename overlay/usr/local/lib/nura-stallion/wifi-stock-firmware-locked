@@ -1,0 +1,48 @@
+#!/bin/sh
+set -eu
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+umask 077
+r=/run/nura-stock-wifi
+v=$r/vendor
+base=/usr/local/lib/nura-stallion
+report() { printf '%s\n' "$*" >&2; }
+[ "$(id -u)" = 0 ] && [ ! -L "$r" ] && [ "$(stat -c '%u:%g:%a' "$r")" = 0:0:700 ]
+if [ -f "$r/ready" ]; then
+    source=$(findmnt -nro SOURCE --mountpoint "$v") || exit 1
+    [ "$source" = "$(cat "$r/ready")" ] || exit 1
+    [ "$(cat "/sys/class/block/${source##*/}/ro")" = 1 ] || exit 1
+    findmnt -nro OPTIONS --mountpoint "$v" | grep -Eq '(^|,)ro(,|$)' || exit 1
+    exit 0
+fi
+loop=''
+mounted=0
+cleanup() {
+    if [ "$mounted" = 1 ]; then umount "$v" || return; fi
+    if [ -n "$loop" ]; then losetup -d "$loop" || :; fi
+    rm -rf -- "$r/files.new"
+}
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
+[ ! -L "$v" ] && mkdir -p -m 0700 "$v"
+if findmnt -nro SOURCE --mountpoint "$v"; then report "Wi-Fi unavailable: unexpected existing mount on $v."; exit 1; fi
+python3 "$base/read-stallion-vendor-map.py" > "$r/vendor.table" || { report 'Wi-Fi unavailable: the active stock vendor partition could not be identified safely.'; exit 1; }
+[ "$(wc -l < "$r/vendor.table")" = 1 ] || { report 'Wi-Fi unavailable: stock vendor is not a single linear extent.'; exit 1; }
+read -r pos sectors kind dev offset extra < "$r/vendor.table"
+[ "$pos" = 0 ] && [ "$kind" = linear ] && [ -z "$extra" ] && [ -b "$dev" ]
+loop=$(losetup --find --show --read-only --offset "$((offset*512))" --sizelimit "$((sectors*512))" "$dev")
+printf '%s\n' "$loop" | grep -Eq '^/dev/loop[0-9]+$'
+[ "$(cat "/sys/class/block/${loop##*/}/ro")" = 1 ]
+fs=$(blkid -p -s TYPE -o value "$loop")
+case "$fs" in
+    ext4) mount -t ext4 -o ro,noload,nosuid,nodev,noexec "$loop" "$v";;
+    erofs) modprobe erofs; mount -t erofs -o ro,nosuid,nodev,noexec "$loop" "$v";;
+    *) report 'Wi-Fi unavailable: unsupported filesystem on stock vendor.'; exit 1;;
+esac
+mounted=1
+findmnt -nro OPTIONS --mountpoint "$v" | grep -Eq '(^|,)ro(,|$)'
+python3 "$base/link-stock-wifi-files.py" "$v" "$r/files.new" || exit 1
+mv -T -- "$r/files.new" "$r/files"
+printf '%s\n' "$loop" > "$r/ready"
+trap - EXIT HUP INT TERM
+report 'Wi-Fi firmware linked from read-only stock vendor; no firmware file copied.'

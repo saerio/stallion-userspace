@@ -1,0 +1,14 @@
+[Unit]
+Description=Prepare the matched Stallion Panthor render device for logged-in Phosh
+After=systemd-udevd.service
+ConditionPathExists=/run/nura-modem-boot/guard/dormant.boot
+
+[Service]
+Type=oneshot
+RuntimeDirectory=nura-stallion-gpu
+RuntimeDirectoryMode=0755
+RuntimeDirectoryPreserve=yes
+ExecStart=/usr/local/lib/nura-stallion/prepare-panthor
+ExecStopPost=/bin/sh -c 'if [ ! -s /run/nura-stallion-gpu/result ]; then echo failed-or-timed-out > /run/nura-stallion-gpu/result.next && mv -f /run/nura-stallion-gpu/result.next /run/nura-stallion-gpu/result; fi'
+TimeoutStartSec=17s
+RemainAfterExit=yes

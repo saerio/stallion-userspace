@@ -1,0 +1,11 @@
+[Unit]
+Description=Nura Stallion optional Wi-Fi from read-only stock vendor
+Wants=NetworkManager.service
+After=graphical.target NetworkManager.service
+ConditionPathExists=/run/nura-modem-boot/guard/dormant.boot
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh /usr/local/lib/nura-stallion/wifi-up
+TimeoutStartSec=40s
+RemainAfterExit=yes

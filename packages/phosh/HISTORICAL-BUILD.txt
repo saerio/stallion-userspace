@@ -1,0 +1,5 @@
+Nura v26.12 pmaports reference: c1ee6478d9693db31d447423e9202990924b6336.
+The base recipe is Nura.APKBUILD. Apply both patches to the provided upstream tarball.
+Build the Phosh executable with systemd/polkit, bindings-lib enabled and package defaults.
+For this isolated rebuild, LTO was disabled and upstream tests were not built.
+The resulting ELF was smoke-tested with all 121 exact R9 recursive libraries.

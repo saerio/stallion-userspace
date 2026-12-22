@@ -1,0 +1,32 @@
+--- a/src/wifi-manager.c
++++ b/src/wifi-manager.c
+@@ -1349,8 +1349,28 @@
+            phosh_wifi_network_get_ssid (network));
+ 
+   if (ap_cnx->len == 0) {
++    g_autoptr (NMConnection) partial = NULL;
++
++    /* Without explicit permission to create a shared profile, request a
++     * profile limited to this user. NetworkManager fills in the AP settings. */
++    if (nm_client_get_permission_result (self->nmclient,
++                                         NM_CLIENT_PERMISSION_SETTINGS_MODIFY_SYSTEM) !=
++        NM_CLIENT_PERMISSION_RESULT_YES) {
++      NMSettingConnection *setting;
++
++      setting = NM_SETTING_CONNECTION (nm_setting_connection_new ());
++      if (!nm_setting_connection_add_permission (setting, "user", g_get_user_name (), NULL)) {
++        g_clear_object (&setting);
++        g_warning ("Could not restrict the new Wi-Fi profile to this user");
++        phosh_wifi_network_set_is_connecting (network, FALSE);
++        return;
++      }
++      partial = nm_simple_connection_new ();
++      nm_connection_add_setting (partial, NM_SETTING (setting));
++    }
++
+     nm_client_add_and_activate_connection_async (self->nmclient,
+-                                                 NULL,
++                                                 partial,
+                                                  NM_DEVICE (self->dev),
+                                                  nm_object_get_path (NM_OBJECT (ap)),
+                                                  self->cancel,

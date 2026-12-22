@@ -1,0 +1,9 @@
+/out*/
+__pycache__/
+*.apk
+*.img
+*.ext4
+*.qcow2
+*.cpio
+*.pem
+*.key

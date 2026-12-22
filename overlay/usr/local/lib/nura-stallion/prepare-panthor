@@ -1,0 +1,42 @@
+#!/bin/sh
+set -eu
+export PATH=/usr/sbin:/sbin:/usr/bin:/bin
+umask 022
+state=/run/nura-stallion-gpu
+result() {
+    printf '%s\n' "$*" > "$state/result.next"
+    mv -f "$state/result.next" "$state/result"
+    printf 'NURA_GPU_PREP %s\n' "$*"
+}
+case "$(uname -r)" in
+    7.3.0-rc6-zumapro+) ;;
+    7.3.0-rc6-zumapro-stallion-bms+)
+        [ "$(cat /usr/share/nura-stallion/release)" = '2026-12-21-local-boot-r11' ] || { result skipped-release; exit 0; } ;;
+    *) result skipped-kernel; exit 0 ;;
+esac
+[ ! -e /etc/nura-stallion/disable-gpu-autoload ] || { result disabled; exit 0; }
+[ "$(cat /usr/share/nura-stallion/target-profile)" = stallion-systemd-development-v1 ] || { result skipped-profile; exit 0; }
+gpu=/sys/bus/platform/devices/1f000000.gpu
+if ! grep -q 'Cgoogle,zumapro-maliCarm,mali-valhall-csf$' "$gpu/modalias" 2>/dev/null; then result skipped-board; exit 0; fi
+if [ ! -s /usr/lib/firmware/arm/mali/arch11.8/mali_csffw.bin.zst ]; then result skipped-firmware; exit 0; fi
+# Preserve the hardware-proven card0 assignment. Never race DECON for card0.
+for _ in 1 2 3 4 5 6; do
+    [ "$(basename "$(readlink -f /sys/class/drm/card0/device/driver 2>/dev/null)")" = gs-decon ] && break
+    sleep 1
+done
+[ "$(basename "$(readlink -f /sys/class/drm/card0/device/driver 2>/dev/null)")" = gs-decon ] || { result skipped-decon; exit 0; }
+for name in clk_acpm panthor; do
+    if ! modprobe "$name"; then result "module-failed-$name"; exit 1; fi
+done
+for _ in 1 2 3 4 5 6; do
+    for n in /sys/class/drm/renderD*; do
+        [ "$(readlink -f "$n/device" 2>/dev/null)" = "$(readlink -f "$gpu")" ] || continue
+        [ -c "/dev/dri/${n##*/}" ] || continue
+        [ "$(basename "$(readlink -f "$n/device/driver")")" = panthor ] || continue
+        result "ready /dev/dri/${n##*/}"
+        exit 0
+    done
+    sleep 1
+done
+result no-matched-render-node
+exit 1
