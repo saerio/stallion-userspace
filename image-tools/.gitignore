@@ -1,0 +1,8 @@
+__pycache__/
+*.img
+*.ext4
+*.cpio
+*.dtb
+*.lz4
+*.ko
+out*/
