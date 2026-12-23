@@ -1,0 +1,12 @@
+field	value
+vendor_pagesize	2048
+kernel_addr	0x10008000
+ramdisk_addr	0x11000000
+dtb_addr	0x11f00000
+tags_addr	0x10000100
+fragment_type	platform
+fragment_name	(empty)
+board_name	(empty)
+boot_cmdline	(empty)
+vendor_cmdline	(empty)
+vendor_bootconfig	(absent)

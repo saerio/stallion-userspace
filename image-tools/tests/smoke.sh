@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Exercise formats from synthetic bytes only; this does not boot anything.
 set -euo pipefail
+export PYTHONDONTWRITEBYTECODE=1
 [[ $# == 1 ]]
 aosp=$(realpath -- "$1")
 repo=$(cd -- "$(dirname -- "$0")/.." && pwd -P)
@@ -25,8 +26,8 @@ cpio -it < "$t/ramdisk.cpio" | grep -Fx init
     --kernel-addr 0 --ramdisk-addr 0 --dtb-addr 0 --tags-addr 0 --ramdisk-name platform \
     --boot-max-bytes 1048576 --vendor-max-bytes 1048576 --out "$t/pair"
 (cd "$t/pair" && sha256sum -c SHA256SUMS)
-python3 "$aosp/unpack_bootimg.py" --boot_img "$t/pair/boot.img" --out "$t/uboot"
-python3 "$aosp/unpack_bootimg.py" --boot_img "$t/pair/vendor_kernel_boot.img" --out "$t/uvendor"
+python3 -B "$aosp/unpack_bootimg.py" --boot_img "$t/pair/boot.img" --out "$t/uboot"
+python3 -B "$aosp/unpack_bootimg.py" --boot_img "$t/pair/vendor_kernel_boot.img" --out "$t/uvendor"
 cmp "$t/board.dtb" "$t/uvendor/dtb"
 lz4 -dc "$t/uboot/kernel" | cmp "$t/Image" -
 lz4 -dc "$t/uvendor/vendor_ramdisk00" | cmp "$t/ramdisk.cpio" -
@@ -50,4 +51,8 @@ if "$repo/tools/pack-userdata.sh" / 32 "$t/not-created"; then
     echo 'Live root should be rejected' >&2; exit 1
 fi
 test ! -e "$t/not-created"
+"$repo/tools/build-all-r11.sh" "$aosp" "$t/Image" "$t/board.dtb" "$t/vendor" "$t/root" 1048576 1048576 32 "$t/all"
+(cd "$t/all" && sha256sum -c SHA256SUMS)
+test "$(find "$t/all" -maxdepth 1 -type f | wc -l)" = 4
+e2fsck -fn "$t/all/userdata.img"
 printf '%s\n' 'PASS: v4 boot, v4 vendor companion and raw/sparse ext4 formats.'

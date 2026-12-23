@@ -97,7 +97,7 @@ def main():
             emit_lz4(a.kernel_image, k)
             emit_lz4(a.vendor_cpio, v)
             boot, vendor = t / "boot.img", t / "vendor_kernel_boot.img"
-            mk = [sys.executable, str(a.mkbootimg), "--header_version", "4"]
+            mk = [sys.executable, "-B", str(a.mkbootimg), "--header_version", "4"]
             subprocess.run(mk + ["--kernel", str(k), "--cmdline", cmdline(a.boot_cmdline_file), "--output", str(boot)], check=True)
             argv = ["--vendor_boot", str(vendor), "--base", "0", "--pagesize", a.vendor_pagesize,
                     "--dtb", str(a.dtb), "--dtb_offset", a.dtb_addr, "--kernel_offset", a.kernel_addr,

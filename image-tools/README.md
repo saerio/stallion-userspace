@@ -12,7 +12,7 @@ The matching [R11 kernel and config](https://github.com/saerio/stalion-linux-ker
 
 ## Host tools and usage
 
-Use Bash, Python 3.9 or later, GNU cpio and coreutils, `lz4`, and `e2fsprogs` (`mke2fs`, `e2fsck`, `debugfs`). `img2simg` is required for sparse output; `simg2img` and `dtc` are needed only for the smoke test. Obtain current v4-capable `mkbootimg.py` and `unpack_bootimg.py` from [AOSP mkbootimg](https://android.googlesource.com/platform/system/tools/mkbootimg/+/ce21784168b932c3ad4fb539b3b65b4658f56356). The smoke test used that exact revision.
+Use Bash, Python 3.9 or later, GNU cpio and coreutils, `lz4`, and `e2fsprogs` (`mke2fs`, `e2fsck`, `debugfs`). `img2simg` is required for sparse output; `simg2img` and `dtc` are needed only for the smoke test. Obtain current v4-capable `mkbootimg.py` and `unpack_bootimg.py` from [AOSP mkbootimg](https://android.googlesource.com/platform/system/tools/mkbootimg/+/808ecd09666ffe0ff5800f02af693abce56eb395). The smoke test used that exact revision.
 
 1. Use `tools/make-vendor-cpio.sh` with a local vendor ramdisk staging tree. Review the tree for owner data before using any output outside the builder.
 2. Run `tools/pack-boot.py --help` for the exact input flags. Supply the validated addresses, DTB, partition bounds and vendor fragment name for your intended build. The previously observed R11-family format uses a v4 boot header with no generic ramdisk and one platform fragment in its v4 vendor companion, with 2,048-byte vendor pages. This describes the file layout only. It is not proof that these parameters cover another board or installed build.
@@ -28,3 +28,7 @@ Every image output directory must be new. These tools do not provide installatio
 - Tests cover image formats from synthetic inputs. No reproduction of the historical release or handset boot has been verified from this directory.
 
 Run `tests/smoke.sh /path/to/aosp/mkbootimg` to reproduce the synthetic round trips and failure checks.
+
+## Build the ordinary image set in one step
+
+See [build inputs and the combined R11 builder](inputs/README.md). It includes the verified header profile, a pinned upstream tool checkout, an optional pinned Mali firmware fetch, and the wrapper that packages all three outputs. It is still not a self-contained rebuild of the historical release; the vendor init tree, compiled kernel artifacts, capacity values and local provisioning must come from the builder.
